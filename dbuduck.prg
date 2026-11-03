@@ -57,7 +57,7 @@ lACCDB     := .F.
 lFDB       := .F.
 nDialect   := 0
 
-cOLDRDD     := RDDSETDEFAULT("DUCKDB")
+cOLDRDD     := RDDSETDEFAULT("DUCKDBRDD")
 nOLDTIPORDD := TIPODBF
 cTIPOSQL    := "DUCKDB"   // Define a global para as funções de dialeto
 
@@ -1267,8 +1267,9 @@ ENDCASE
 
 // 5. Executa a query no servidor DuckDB
 oQuery := oServer:Query(cQuerySql)
-IF oServer:NetErr()
-   Alert("Erro ao ler tabela: "+oServer:Error())
+IF oQuery:NetErr()
+   Alert("Erro ao ler tabela: "+oQuery:Error())
+   oQuery:Destroy()
    oServer:Close()
    RETURN .F.
 ENDIF
@@ -1295,7 +1296,6 @@ ELSE
 ENDIF
 
 // 7. Varre os dados e alimenta o DBF de destino
-oQuery:GoTop()
 DO WHILE !oQuery:Eof()
    aVALOR := {}
    oRow   := oQuery:GetRow()
