@@ -50,13 +50,14 @@ LOCAL nStyle,nStyle1,nStyle2
 LOCAL oDrawing,cPicturePath
 LOCAL aSTRU
 LOCAL nFIELDS
-LOCAL cPOS
 LOCAL nPOS
-LOCAL cCOMP
-hb_cdpSelect('UTF8EX')
+LOCAL i, evalor
+
+//hb_cdpSelect('UTF8EX')
 
 
 oExcel               := WorkBook():New(alias()+".xlsx")
+oExcel:lFormulaPrefix := .T.
 nNumFmt              := oExcel:NewFormat("#,##0.000")
 nNumFmt1             := oExcel:NewFormat("#,##0.00")
 oSheet1              := oExcel:WorkSheet(alias())
@@ -82,65 +83,38 @@ nStyle2 := oExcel:NewStyle(,nBorder,,,,nNumFmt1)
 aSTRU   := DBStruct()
 nFIELDS := Len(aSTRU)
 nPOS    := 1
-cCOMP   := ""
 
 IF lDOCCAB
-   for i := 1 to nfields
-      cPOS   := CHR(64+I)+ALLTRIM(Str(nPOS,8,0))
-      evalor := ALLTRIM(astru[I,1])+","+astru[I,2]
-      IF astru[I ,  2] = "C" .OR. astru[I ,  2] = "N"
-         evalor += ","+ALLTRIM(STR(astru[I,3],8,0))
+   FOR i := 1 TO nFIELDS
+      evalor := ALLTRIM(astru[i, 1]) + "," + astru[i, 2]
+      IF astru[i, 2] = "C" .OR. astru[i, 2] = "N"
+         evalor += "," + ALLTRIM(STR(astru[i, 3], 8, 0))
       ENDIF
-      IF astru[I ,  2] = "N"
-         evalor += ","+ALLTRIM(STR(astru[I,4],8,0))
+      IF astru[i, 2] = "N"
+         evalor += "," + ALLTRIM(STR(astru[i, 4], 8, 0))
       ENDIF
-      oSheet1:Cell(cCOMP+cPOS,evalor)
-      IF CHR(64+I) = "Z"
-         IF EMPTY(cCOMP)
-            cCOMP := "A"
-         ELSE
-            cCOMP := CHR(ASC(cCOMP)+1)  //A-Z AA-AZ BA-BZ ...
-         ENDIF
-      ENDIF
-   next i
-   nPOS ++
+      oSheet1:Cell( { nPOS, i }, evalor )
+   NEXT i
+   nPOS++
 ENDIF
 
-
 IF lDOCDAD
-   cCOMP := ""
    dbgotop()
-   while .not. EOF()
-      for i := 1 to nfields
-         cPOS := CHR(64+I)+ALLTRIM(Str(nPOS,8,0))
-         //   ? cPOS
-         evalor := HB_FIELDGET(I)
+   WHILE .NOT. EOF()
+      FOR i := 1 TO nFIELDS
+         evalor := HB_FIELDGET(i)
          IF VALTYPE(evalor) = "C"
-            //evalor := RANGEREPL( Chr( 0 ), Chr( 31 ), evalor, " " )
-            //evalor := TIRACE(evalor)
-            //evalor := ALLTRIM(evalor)
-            eVALOR := FixSRTExtendido(eVALOR,.T.,.T.,.T.,.T.,.T.)
-            //FixSRTExtendido( cVALOR,lLOW,lUP,lACE,lUTF, lESP )
+            evalor := FixSRTExtendido(evalor, .T., .T., .T., .T., .T.)
          ENDIF
-         if .NOT. EMPTY(evalor)
-            oSheet1:Cell(cCOMP+cPOS,evalor)
-         endif
-         IF CHR(64+I) = "Z"
-            IF EMPTY(cCOMP)
-               cCOMP := "A"
-            ELSE
-               cCOMP := CHR(ASC(cCOMP)+1)   //A-Z AA-AZ BA-BZ ...
-            ENDIF
+         IF .NOT. EMPTY(evalor)
+            oSheet1:Cell( { nPOS, i }, evalor )
          ENDIF
-      next I
-      nPOS ++
-      ZEI_FORT(nLASTREC,,,1)
+      NEXT i
+      nPOS++
+      ZEI_FORT(nLASTREC, , , 1)
       dbskip()
    ENDDO
 ENDIF
-
-
-
 
 oExcel:Save()
 
