@@ -80,7 +80,7 @@ sddsqlt3.hbc
 #
 #      --- LETO
 #
-rddleto.hbc
+letodb.hbc
 
 #
 #      --- Firebird
