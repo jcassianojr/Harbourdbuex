@@ -72,8 +72,8 @@ zSENHACDX := INPUTBOX(PADR(zSENHACDX,30),"Senha para cryptografia")
 zSENHACDX := ALLTRIM(zSENHACDX)
 USOVIA    := "DBFCDXEX"
 rddSetDefault("DBFCDXEX")
-DbfcdxexSetup("aes256",zSENHACDX)
-
+//DbfcdxexSetup("aes256",zSENHACDX)
+DbfcdxexSetup(zSENHACDX)
 
 
 WHILE .T.
@@ -121,7 +121,8 @@ RETURN .T.
 function DBFcrypto_enc()
 
 cARQORI := win_GetOpenFileName(,"Arquivos de Origem",hb_cwd(),"Arquivos de Origem","*.dbf",1)
-DbfcdxexSetup("aes256",zSENHACDX)
+//DbfcdxexSetup("aes256",zSENHACDX)
+DbfcdxexSetup(zSENHACDX)
 
 USE ( cARQORI ) VIA "DBFCDXEX" EXCLUSIVE NEW
 
@@ -155,7 +156,8 @@ return
 function DBFcrypto_dec()
 
 cARQORI := win_GetOpenFileName(,"Arquivos de Origem",hb_cwd(),"Arquivos de Origem","*.dbf",1)
-DbfcdxexSetup("aes256",zSENHACDX)
+//DbfcdxexSetup("aes256",zSENHACDX)
+DbfcdxexSetup(zSENHACDX)
 
 USE ( cARQORI ) VIA "DBFCDXEX" EXCLUSIVE NEW
 IF CDXEX_IsTableEncrypted()
@@ -187,7 +189,8 @@ return
 function DBFcrypto_check()
 
 cARQORI := win_GetOpenFileName(,"Arquivos de Origem",hb_cwd(),"Arquivos de Origem","*.dbf",1)
-DbfcdxexSetup("aes256",zSENHACDX)
+//DbfcdxexSetup("aes256",zSENHACDX)
+DbfcdxexSetup(zSENHACDX)
 
 USE ( cARQORI ) VIA "DBFCDXEX" EXCLUSIVE NEW
 IF CDXEX_IsTableEncrypted()
