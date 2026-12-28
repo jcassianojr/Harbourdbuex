@@ -1208,15 +1208,16 @@ RETURN .T.
 *+
 STATIC FUNCTION Leto_SQLTListar(cSrvAddr)
 
-LOCAL cArqSrv
+LOCAL cAlias := AllTrim(cDATABASEX)
 
-// Chama a funcao leto_tables ativando apenas o filtro SQLite (lSOSQLITE = .T.)
-// Ela se encarrega de desenhar o AChoice e aguardar a selecao
-cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
-
-// Se o usuario selecionou alguma base em vez de pressionar Esc
-IF !Empty(cArqSrv)
-   MDT("Base selecionada: "+cArqSrv)
+// Aliases SQLite sao configurados no [SQLITE], nao listados por arquivo.
+// cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
+IF Empty(cAlias)
+   MDT("Nenhum alias SQLite configurado em cDATABASEX.")
+ELSEIF leto_sqlt_supported()
+   MDT("Alias SQLite configurado: "+cAlias)
+ELSE
+   MDT("SQLite nao esta habilitado no servidor LetoDBf.")
 ENDIF
 
 RETURN NIL
@@ -1242,29 +1243,11 @@ RETURN NIL
 *+
 STATIC FUNCTION Leto_SQLTExcluir(cSrvAddr)
 
-LOCAL cArqSrv,nConnect
-
-// Usa leto_tables para listar apenas SQLite para escolha
-cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
-
-// Se o usuario confirmou uma selecao
-IF !Empty(cArqSrv)
-   // Pede a confirmacao usando a funcao MDG padrao do sistema
-   IF MDG('Excluir '+cArqSrv+' ?')
-
-      nConnect := leto_conexao(cSrvAddr)
-      IF nConnect >= 0
-         // Deleta o arquivo selecionado
-         Leto_FERASE(cArqSrv,cArqSrv)
-
-         MDT("Base "+cArqSrv+" excluida com sucesso.")
-         leto_disconnect()
-      ELSE
-         leto_errocon(nConnect)
-      ENDIF
-
-   ENDIF
-ENDIF
+// Aliases apontam para caminhos definidos pelo servidor e nao podem ser
+// apagados como arquivos pelo cliente.
+// cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
+// Leto_FERASE(cArqSrv,cArqSrv)
+MDT("Exclusao por alias nao apaga a base. Remova o alias no [SQLITE] do letodb.ini.")
 
 RETURN NIL
 
@@ -1289,41 +1272,29 @@ RETURN NIL
 *+
 STATIC FUNCTION Leto_SQLTCriar(cSrvAddr)
 
-LOCAL cNome    := Space(30),hDb
+LOCAL cAlias   := AllTrim(cDATABASEX),hDb
 LOCAL nConnect
 
-@ 18,20 SAY "Nome do arquivo :" GET cNome PICT "@!"       
-READ
-
-IF LastKey() == 27
+IF Empty(cAlias)
+   MDT("Configure o alias SQLite em cDATABASEX e no [SQLITE] do letodb.ini.")
    @ 18,0 CLEAR TO 18,79
    RETURN NIL
 ENDIF
 
-cNome := AllTrim(cNome)
-IF Empty(cNome)
-   @ 18,0 CLEAR TO 18,79
-   RETURN NIL
-ENDIF
-
-// Adiciona a extensao padrao caso falte
-IF At (".",cNome) == 0
-   cNome += ".sqlite"
-ENDIF
-
+@ 18,20 SAY "Alias SQLite :" + cAlias
 nConnect := leto_conexao(cSrvAddr)
 IF nConnect >= 0
-   // Checa pelo arquivo conforme test_sqlt_1
-   IF leto_file(cNome)
-      MDT("Arquivo ja existe no servidor: "+cNome)
+   IF !leto_sqlt_supported()
+      MDT("SQLite nao esta habilitado no servidor LetoDBf.")
    ELSE
-      // Cria a base
-      hDb := leto_sqlt_Create(cNome)
+      // leto_file(cNome) verificava um arquivo fisico; agora usamos o alias.
+      // IF leto_file(cNome)
+      hDb := leto_sqlt_Create(cAlias)
       IF Empty(hDb)
-         MDT("Falha: nao foi possivel criar a base.")
+         MDT("Falha ao criar/abrir a base pelo alias: "+cAlias)
       ELSE
-         leto_sqlt_Close(hDb)   // Fecha apos instanciar o arquivo zerado
-         MDT("Base criada com sucesso.")
+         leto_sqlt_Close(hDb)
+         MDT("Base criada/aberta pelo alias: "+cAlias)
       ENDIF
    ENDIF
    leto_disconnect()
@@ -1355,35 +1326,9 @@ RETURN NIL
 *+
 STATIC FUNCTION Leto_SQLTCopiar(cSrvAddr)
 
-LOCAL cFileName,cDir := "",cName := "",cExt := ""
-LOCAL nConnect
-
-// Selecionador de arquivos com mascaras especificas
-cFileName := win_GetOpenFileName(,"SQLite Files",hb_cwd(),"SQLite",;
- {{'SQLite','*.sqlite'},{'SQLite db','*.DB'},;
- {'SQLite3','*.sqlite3'},{'SQLite db3','*.DB3'},;
- {'SQLite Fossil','*.fossil'},{'All Files','*.*'}},1)
-
-IF !Empty(cFileName) .AND. File(cFileName)
-   hb_FNameSplit(cFileName,@cDir,@cName,@cExt)
-   IF At (".",cExt) == 0
-      cExt := "."+cExt
-   ENDIF
-
-   // Abre a conexao e aplica logica identica ao LETO_DBFSRV
-   nConnect := leto_conexao(cSrvAddr)
-   IF nConnect >= 0
-      IF leto_File(cName+cExt)
-         MDT("Arquivo ja existe no servidor: "+cName+cExt)
-      ELSE
-         Leto_FCopyToSrv(cFileName,cName+cExt)
-         MDT("Base importada para o servidor com sucesso.")
-      ENDIF
-      leto_disconnect()
-   ELSE
-      leto_errocon(nConnect)
-   ENDIF
-ENDIF
+// A rotina antiga copiava um arquivo fisico para o DataPath do servidor.
+// Leto_FCopyToSrv(cFileName,cName+cExt)
+MDT("Copia por arquivo desativada: o SQLite agora usa alias e caminho do servidor.")
 RETURN NIL
 
 *+--------------------------------------------------------------------
@@ -1407,34 +1352,10 @@ RETURN NIL
 *+
 STATIC FUNCTION Leto_SQLTCopiarSrv(cSrvAddr)
 
-LOCAL cArqSrv,cDestPasta,cDestArquivo
-LOCAL nConnect
-
-// Chama listagem do servidor bloqueando DBFs e permitindo apenas extensoes SQLite (.T.)
-cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
-
-IF !Empty(cArqSrv)
-   // Seleciona a pasta de destino usando Try/Catch local
-   cDestPasta := SelectFolder("Selecione o destino para: "+cArqSrv,hb_cwd(),.F.)
-
-   IF !Empty(cDestPasta)
-      nConnect := leto_conexao(cSrvAddr)
-      IF nConnect >= 0
-         cDestArquivo := cDestPasta+"\"+cArqSrv
-
-         // Verifica na maquina do cliente se ira sobrescrever algo
-         IF File(cDestArquivo)
-            MDT("Arquivo ja existe no destino local.")
-         ELSE
-            Leto_FCopyFromSrv(cArqSrv,cDestArquivo)
-            MDT("Download concluido com sucesso.")
-         ENDIF
-         leto_disconnect()
-      ELSE
-         leto_errocon(nConnect)
-      ENDIF
-   ENDIF
-ENDIF
+// A rotina antiga listava e baixava arquivos fisicos do DataPath.
+// cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
+// Leto_FCopyFromSrv(cArqSrv,cDestArquivo)
+MDT("Copia por arquivo desativada: o alias nao expoe o caminho fisico da base.")
 RETURN NIL
 
 
@@ -1911,19 +1832,23 @@ RETURN NIL
 *+
 STATIC FUNCTION Leto_SQLTImportDBF(cSrvAddr)
 
-LOCAL cArqSrv,nConnect,hDb
+LOCAL cAlias := AllTrim(cDATABASEX),nConnect,hDb
 LOCAL nOLDTIPO,nORITIPO,cORIDRIVER,lincdados
 LOCAL cARQORI,cPASTA,cOldTipoSQL
 
-// 1. Escolhe a tabela SQLite no servidor usando leto_tables[cite: 30]
-cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
+IF Empty(cAlias)
+   MDT("Configure o alias SQLite em cDATABASEX e no [SQLITE] do letodb.ini.")
+   RETURN NIL
+ENDIF
 
-IF !Empty(cArqSrv)
+// A selecao anterior procurava arquivos .sqlite; cDATABASEX ja contem o alias.
+// cArqSrv := leto_tables(cSrvAddr,"*.*",.F.,.T.)
+IF !Empty(cAlias)
    nConnect := leto_conexao(cSrvAddr)
    IF nConnect >= 0
 
-      // 2. Abre a conexao do banco SQLite via LetoDB
-      hDb := leto_sqlt_Open(cArqSrv)
+      // leto_sqlt_Open(cArqSrv) abria o banco pelo nome do arquivo.
+      hDb := leto_sqlt_Open(cAlias)
 
       IF !Empty(hDb)
          // Esqueleto da interface dbusqlite[cite: 30]
