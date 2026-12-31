@@ -22,6 +22,9 @@ https://github.com/jmcnamara/libxlsxwriter.git
 harbour xlsx   
 https://github.com/digikv/xlsx.git
 
+harbour docx  
+https://github.com/digikv/docx.git  
+
 harbour openads   
 https://github.com/FiveTechSoft/OpenADS
 
@@ -80,7 +83,8 @@ SQLITE
 - http://www.ch-werner.de/sqliteodbc/
 - https://letos.org/
 
-LETODB
+LETODB  
+- https://github.com/ItamarLins/LetoDBf  
 - https://sourceforge.net/projects/letodb/ 
 - https://git.code.sf.net/p/letodb/code 
 - https://github.com/elchs/LetoDBf 
